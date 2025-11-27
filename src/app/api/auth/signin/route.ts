@@ -40,8 +40,8 @@ export async function POST(request: NextRequest) {
           );
 
           if (user) {
-            // Generate JWT token with admin role
-            const token = generateToken(user.id, 'admin');
+            // Generate JWT token with admin role and customer_id
+            const token = generateToken(user.id, 'admin', user.id);
 
             // Return user data and token
             const adminResponse = NextResponse.json(
@@ -141,8 +141,8 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Generate JWT token with agent role
-      const token = generateToken(user.id, 'agent');
+      // Generate JWT token with agent role and customer_id
+      const token = generateToken(user.id, 'agent', user.customer_id);
 
       // Return user data and token
       const agentResponse = NextResponse.json(

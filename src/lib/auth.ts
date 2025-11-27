@@ -74,17 +74,20 @@ export async function verifyPassword(
   }
 }
 
-export function generateToken(userId: number, role?: string): string {
+export function generateToken(userId: number, role?: string, customerId?: number): string {
   const payload: any = { userId };
   if (role) {
     payload.role = role;
   }
+  if (customerId) {
+    payload.customer_id = customerId;
+  }
   return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
 }
 
-export function verifyToken(token: string): { userId: number; role?: string } | null {
+export function verifyToken(token: string): { userId: number; role?: string; customer_id?: number } | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: number; role?: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { userId: number; role?: string; customer_id?: number };
     return decoded;
   } catch (error) {
     return null;
