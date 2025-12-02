@@ -36,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       
       {/* Toast Container */}
       <div 
-        className="fixed top-4 right-4 z-50 flex flex-col items-end"
+        className="fixed top-4 right-4 z-50 flex flex-col items-end gap-2"
         style={{
           position: 'fixed',
           top: '16px',
@@ -45,7 +45,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-end',
-          pointerEvents: 'none'
+          pointerEvents: 'none',
+          maxWidth: '300px',
+          width: '100%'
         }}
       >
         {toasts.map(toast => (

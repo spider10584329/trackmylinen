@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Nov 26, 2025 at 07:30 PM
+-- Generation Time: Dec 01, 2025 at 06:13 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.0.30
 
@@ -20,6 +20,19 @@ SET time_zone = "+00:00";
 --
 -- Database: `trackmylinen_prod`
 --
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `apikey`
+--
+
+CREATE TABLE `apikey` (
+  `id` int(11) NOT NULL,
+  `customer_id` int(11) NOT NULL,
+  `api_key` varchar(255) NOT NULL,
+  `created_at` varchar(255) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
 
@@ -123,6 +136,12 @@ CREATE TABLE `users` (
 --
 
 --
+-- Indexes for table `apikey`
+--
+ALTER TABLE `apikey`
+  ADD PRIMARY KEY (`id`);
+
+--
 -- Indexes for table `category`
 --
 ALTER TABLE `category`
@@ -170,6 +189,12 @@ ALTER TABLE `users`
 --
 -- AUTO_INCREMENT for dumped tables
 --
+
+--
+-- AUTO_INCREMENT for table `apikey`
+--
+ALTER TABLE `apikey`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `category`

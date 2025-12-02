@@ -27,6 +27,7 @@ model Category {
   histories   History[]
   inventories Inventory[]
 
+  @@unique([customer_id, name], name: "unique_category_per_customer")
   @@map("category")
 }
 
@@ -37,6 +38,7 @@ model Location {
   histories   History[]
   inventories Inventory[]
 
+  @@unique([customer_id, name], name: "unique_location_per_customer")
   @@map("location")
 }
 
@@ -47,6 +49,7 @@ model Status {
   histories   History[]
   inventories Inventory[]
 
+  @@unique([customer_id, status], name: "unique_status_per_customer")
   @@map("status")
 }
 
@@ -60,6 +63,7 @@ model Item {
   histories   History[]
   inventories Inventory[]
 
+  @@unique([customer_id, tag], name: "unique_tag_per_customer")
   @@index([category_id], map: "category_id")
   @@map("item")
 }
@@ -95,4 +99,13 @@ model History {
 
   @@index([category_id, item_id, location_id, status_id], map: "customer_id")
   @@map("history")
+}
+
+model ApiKey {
+  id          Int    @id @default(autoincrement())
+  customer_id Int
+  api_key     String @db.VarChar(255)
+  created_at  String @db.VarChar(255)
+
+  @@map("apikey")
 }

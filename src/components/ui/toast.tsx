@@ -99,13 +99,12 @@ const Toast = ({ toast, onClose }: ToastProps) => {
   return (
     <div 
       className={`
-        transform transition-all duration-300 ease-out max-w-md w-full
+        transform transition-all duration-300 ease-out w-full
         ${isVisible && !isLeaving ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'}
       `}
       style={{
-        maxWidth: '448px',
+        maxWidth: '300px',
         width: '100%',
-        minWidth: '320px',
         transform: isVisible && !isLeaving ? 'translateX(0)' : 'translateX(100%)',
         opacity: isVisible && !isLeaving ? 1 : 0,
         transition: 'all 300ms ease-out',
