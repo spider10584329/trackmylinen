@@ -11,12 +11,6 @@ const menuItems = [
     label: 'Dashboard',
     path: '/admin',
     icon: '/svg/dashboard.svg',
-  },
-  {
-    id: 'import',
-    label: 'Import CSV',
-    path: '/admin/import',
-    icon: '/svg/import.svg',
   },  
   {
     id: 'settings',
@@ -24,6 +18,12 @@ const menuItems = [
     path: '/admin/settings',
     icon: '/svg/setting.svg',
   },
+  {
+    id: 'import',
+    label: 'Import CSV',
+    path: '/admin/import',
+    icon: '/svg/import.svg',
+  },  
   {
     id: 'inventory',
     label: 'inventory',
