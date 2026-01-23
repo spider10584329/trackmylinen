@@ -20,8 +20,8 @@ export async function POST(request: NextRequest) {
     try {
       const adminCheckResponse = await axios.get('https://api.pulsepoint.clinotag.com/api/user/allusers', {
         auth: {
-          username: 'admin',
-          password: 'admin'
+          username: process.env.PULSEPOINT_API_USERNAME || '',
+          password: process.env.PULSEPOINT_API_PASSWORD || ''
         },
         timeout: 10000 // 10 second timeout
       });

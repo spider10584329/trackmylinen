@@ -96,21 +96,13 @@ export default function AdminPage() {
       const response = await fetch('/api/dashboard-stats');
       if (response.ok) {
         const data = await response.json();
-        console.log('Dashboard data received:', data);
-        console.log('Stats:', data.stats);
-        console.log('Breakdown:', data.breakdown);
-        console.log('At-Risk Items:', data.atRiskItems);
-        console.log('At-Risk Items Length:', data.atRiskItems?.length);
         setStats(data.stats);
         setBreakdown(data.breakdown);
         setRecentActivity(data.recentActivity);
         setAtRiskItems(data.atRiskItems || []);
-        console.log('State updated with at-risk items:', data.atRiskItems?.length || 0);
-      } else {
-        console.error('Failed to fetch dashboard stats:', response.status, response.statusText);
       }
     } catch (error) {
-      console.error('Error fetching dashboard stats:', error);
+      // Silent fail - dashboard will show empty state
     } finally {
       setLoading(false);
     }

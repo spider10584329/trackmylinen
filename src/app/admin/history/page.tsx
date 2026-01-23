@@ -182,7 +182,9 @@ export default function HistoryPage() {
     try {
       const response = await fetch('/api/history');
       if (response.ok) {
-        const data = await response.json();
+        const result = await response.json();
+        // Handle both old array format and new paginated format
+        const data = Array.isArray(result) ? result : (result.data || []);
         setHistories(data);
       }
     } catch (error) {

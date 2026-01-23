@@ -2,24 +2,32 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
 
+// Limit for at-risk items to prevent memory issues
+const AT_RISK_ITEMS_LIMIT = 50;
+
 export async function GET(request: NextRequest) {
   try {
     // Get token from cookie
     const token = request.cookies.get('token')?.value;
-    
+
     if (!token) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const decoded = verifyToken(token);
-    
+
     if (!decoded || !decoded.customer_id) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
     const customerId = decoded.customer_id;
 
-    // Fetch all statistics in parallel
+    // Calculate date 6 months ago
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+    const sixMonthsAgoStr = sixMonthsAgo.toISOString().split('T')[0];
+
+    // Fetch all statistics in parallel using efficient count queries
     const [
       totalItems,
       totalCategories,
@@ -31,64 +39,67 @@ export async function GET(request: NextRequest) {
       statusBreakdown,
       categoryBreakdown,
       locationBreakdown,
-      recentHistory
+      recentHistory,
+      statuses,
+      categories,
+      locations
     ] = await Promise.all([
       // Total items
       prisma.item.count({
         where: { customer_id: customerId }
       }),
-      
+
       // Total categories
       prisma.category.count({
         where: { customer_id: customerId }
       }),
-      
+
       // Total locations
       prisma.location.count({
         where: { customer_id: customerId }
       }),
-      
+
       // Total statuses
       prisma.status.count({
         where: { customer_id: customerId }
       }),
-      
+
       // Total users
       prisma.user.count({
         where: { customer_id: customerId }
       }),
-      
+
       // Total inventory items
       prisma.inventory.count({
         where: { customer_id: customerId }
       }),
-      
+
       // Total history records
       prisma.history.count({
         where: { customer_id: customerId }
       }),
-      
+
       // Inventory breakdown by status
       prisma.inventory.groupBy({
         by: ['status_id'],
         where: { customer_id: customerId },
         _count: true
       }),
-      
+
       // Inventory breakdown by category
       prisma.inventory.groupBy({
         by: ['category_id'],
         where: { customer_id: customerId },
         _count: true
       }),
-      
+
       // Inventory breakdown by location
       prisma.inventory.groupBy({
         by: ['location_id'],
         where: { customer_id: customerId },
         _count: true
       }),
-      
+
       // Recent history (last 5 records)
       prisma.history.findMany({
         where: { customer_id: customerId },
@@ -102,87 +113,53 @@ export async function GET(request: NextRequest) {
           id: 'desc'
         },
         take: 5
+      }),
+
+      // Get status names
+      prisma.status.findMany({
+        where: { customer_id: customerId }
+      }),
+
+      // Get category names
+      prisma.category.findMany({
+        where: { customer_id: customerId }
+      }),
+
+      // Get location names
+      prisma.location.findMany({
+        where: { customer_id: customerId }
       })
     ]);
 
-    // Get status names
-    const statuses = await prisma.status.findMany({
-      where: { customer_id: customerId }
-    });
-    
     const statusMap = Object.fromEntries(
       statuses.map(s => [s.id, s.status])
     );
 
-    // Get category names
-    const categories = await prisma.category.findMany({
-      where: { customer_id: customerId }
-    });
-    
     const categoryMap = Object.fromEntries(
       categories.map(c => [c.id, c.name])
     );
 
-    // Get location names
-    const locations = await prisma.location.findMany({
-      where: { customer_id: customerId }
-    });
-    
     const locationMap = Object.fromEntries(
       locations.map(l => [l.id, l.name])
     );
 
-    // Calculate confirmed/at-risk inventory based on history table
-    // Items with no history or history older than 6 months are at risk
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-    const sixMonthsAgoStr = sixMonthsAgo.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-    
-    // Get all inventory items
-    const allInventory = await prisma.inventory.findMany({
-      where: { customer_id: customerId },
-      select: { id: true, item_id: true }
-    });
-    
-    // Get the latest history record for each item
-    const latestHistoryByItem = await prisma.history.findMany({
-      where: { customer_id: customerId },
-      select: {
-        item_id: true,
-        date: true
-      },
-      orderBy: {
-        id: 'desc'
-      }
-    });
-    
-    // Create a map of item_id to latest date
-    const itemLastCheckMap = new Map<number, string>();
-    for (const history of latestHistoryByItem) {
-      if (!itemLastCheckMap.has(history.item_id)) {
-        itemLastCheckMap.set(history.item_id, history.date);
-      }
-    }
-    
-    // Count confirmed (checked within 6 months) vs at-risk (older than 6 months or no history)
-    let confirmedCount = 0;
-    let atRiskCount = 0;
-    
-    for (const inventory of allInventory) {
-      const lastCheckDate = itemLastCheckMap.get(inventory.item_id);
-      
-      if (!lastCheckDate) {
-        // No history record - at risk
-        atRiskCount++;
-      } else {
-        // Compare dates (history.date is stored as string in format YYYY-MM-DD or similar)
-        if (lastCheckDate >= sixMonthsAgoStr) {
-          confirmedCount++;
-        } else {
-          atRiskCount++;
-        }
-      }
-    }
+    // Use raw SQL to efficiently calculate confirmed vs at-risk counts
+    // This avoids loading all inventory and history into memory
+    const confirmedCountResult = await prisma.$queryRaw<[{ count: bigint }]>`
+      SELECT COUNT(DISTINCT i.id) as count
+      FROM inventory i
+      INNER JOIN (
+        SELECT item_id, MAX(date) as latest_date
+        FROM history
+        WHERE customer_id = ${customerId}
+        GROUP BY item_id
+      ) h ON i.item_id = h.item_id
+      WHERE i.customer_id = ${customerId}
+      AND h.latest_date >= ${sixMonthsAgoStr}
+    `;
+
+    const confirmedCount = Number(confirmedCountResult[0]?.count || 0);
+    const atRiskCount = inventoryCount - confirmedCount;
 
     // Format status breakdown
     const statusStats = statusBreakdown.map(item => ({
@@ -213,50 +190,60 @@ export async function GET(request: NextRequest) {
       date: h.date
     }));
 
-    // Get at-risk items (items with no history or history older than 6 months)
-    const atRiskInventory = allInventory.filter(inv => {
-      const lastCheckDate = itemLastCheckMap.get(inv.item_id);
-      return !lastCheckDate || lastCheckDate < sixMonthsAgoStr;
-    });
+    // Get at-risk items efficiently with a LIMIT
+    const atRiskItemsResult = await prisma.$queryRaw<Array<{
+      id: number;
+      item_id: number;
+      item_name: string;
+      item_tag: string;
+      category_name: string;
+      location_name: string;
+      status_name: string;
+      latest_date: string | null;
+    }>>`
+      SELECT
+        i.id,
+        i.item_id,
+        item.name as item_name,
+        item.tag as item_tag,
+        cat.name as category_name,
+        loc.name as location_name,
+        st.status as status_name,
+        h.latest_date
+      FROM inventory i
+      INNER JOIN item ON i.item_id = item.id
+      INNER JOIN category cat ON i.category_id = cat.id
+      INNER JOIN location loc ON i.location_id = loc.id
+      INNER JOIN status st ON i.status_id = st.id
+      LEFT JOIN (
+        SELECT item_id, MAX(date) as latest_date
+        FROM history
+        WHERE customer_id = ${customerId}
+        GROUP BY item_id
+      ) h ON i.item_id = h.item_id
+      WHERE i.customer_id = ${customerId}
+      AND (h.latest_date IS NULL OR h.latest_date < ${sixMonthsAgoStr})
+      ORDER BY i.id DESC
+      LIMIT ${AT_RISK_ITEMS_LIMIT}
+    `;
 
-    // Fetch full details for at-risk items
-    const atRiskItemsDetails = await prisma.inventory.findMany({
-      where: {
-        id: { in: atRiskInventory.map(inv => inv.id) }
-      },
-      include: {
-        item: true,
-        category: true,
-        location: true,
-        status: true
-      },
-      orderBy: {
-        id: 'desc'
-      }
-    });
-
-    // Calculate days since last check for at-risk items
     const today = new Date();
-    const atRiskItems = atRiskItemsDetails.map(inv => {
-      const lastCheckDate = itemLastCheckMap.get(inv.item_id);
-      let daysSinceLastCheck = 0;
-      
-      if (lastCheckDate) {
-        const lastCheck = new Date(lastCheckDate);
+    const atRiskItems = atRiskItemsResult.map(inv => {
+      let daysSinceLastCheck = 999;
+
+      if (inv.latest_date) {
+        const lastCheck = new Date(inv.latest_date);
         daysSinceLastCheck = Math.floor((today.getTime() - lastCheck.getTime()) / (1000 * 60 * 60 * 24));
-      } else {
-        // If no history, calculate from creation or use a large number
-        daysSinceLastCheck = 999; // Indicating never checked
       }
 
       return {
         id: inv.id,
-        itemName: inv.item.name,
-        tag: inv.item.tag,
-        category: inv.category.name,
-        location: inv.location.name,
-        status: inv.status.status,
-        lastCheckDate: lastCheckDate || null,
+        itemName: inv.item_name,
+        tag: inv.item_tag,
+        category: inv.category_name,
+        location: inv.location_name,
+        status: inv.status_name,
+        lastCheckDate: inv.latest_date || null,
         daysSinceLastCheck
       };
     });

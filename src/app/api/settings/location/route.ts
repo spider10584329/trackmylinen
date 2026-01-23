@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { verify } from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+import { verifyToken } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,7 +9,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const decoded = verify(token, JWT_SECRET) as { customer_id?: number; userId?: number };
+    const decoded = verifyToken(token);
+    if (!decoded) {
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
+    
     const customerId = decoded.customer_id || decoded.userId;
     
     if (!customerId) {
@@ -25,7 +27,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(locations);
   } catch (error) {
-    console.error('Error fetching locations:', error);
     return NextResponse.json({ error: 'Failed to fetch locations' }, { status: 500 });
   }
 }
@@ -37,8 +38,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const decoded = verify(token, JWT_SECRET) as { customer_id?: number; userId?: number };
-    console.log('Decoded token:', decoded);
+    const decoded = verifyToken(token);
+    if (!decoded) {
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
     
     const customerId = decoded.customer_id || decoded.userId;
     
@@ -61,7 +64,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(location);
   } catch (error) {
-    console.error('Error creating location:', error);
     return NextResponse.json({ error: 'Failed to create location' }, { status: 500 });
   }
 }
@@ -73,7 +75,11 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const decoded = verify(token, JWT_SECRET) as { customer_id?: number; userId?: number };
+    const decoded = verifyToken(token);
+    if (!decoded) {
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
+    
     const customerId = decoded.customer_id || decoded.userId;
     
     if (!customerId) {
@@ -96,7 +102,6 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Error deleting location:', error);
     return NextResponse.json({ error: 'Failed to delete location' }, { status: 500 });
   }
 }

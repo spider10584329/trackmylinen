@@ -22,14 +22,14 @@ function HomeContent() {
   // Clear invalid tokens on mount
   useEffect(() => {
     const errorParam = searchParams.get('error');
-    if (errorParam === 'invalid_token') {
+   
       // Clear localStorage and cookies for invalid tokens
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       localStorage.removeItem('userRole');
       document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
       document.cookie = 'userRole=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
-    }
+    
   }, []);
 
   useEffect(() => {
@@ -111,15 +111,10 @@ function HomeContent() {
           const hasToken = cookies.includes('token=');
           const hasRole = cookies.includes('userRole=');
           
-          console.log('Cookies:', cookies);
-          console.log('Has token:', hasToken, 'Has role:', hasRole);
-          
           if (hasToken && hasRole) {
-            console.log('Redirecting to:', redirectPath);
             window.location.href = redirectPath;
           } else {
-            // If cookies not set after 3 seconds, try anyway
-            console.log('Cookies not found, redirecting anyway...');
+            // If cookies not set after timeout, try anyway
             window.location.href = redirectPath;
           }
         };

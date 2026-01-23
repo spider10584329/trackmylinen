@@ -1,7 +1,15 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+// Ensure JWT_SECRET is properly set in production
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET environment variable is required in production');
+}
+
+// Use a default only in development
+const SECRET_KEY = JWT_SECRET || 'dev-secret-key-change-in-production';
 
 /**
  * Hash password using PBKDF2-SHA256 (Passlib compatible)
@@ -75,19 +83,19 @@ export async function verifyPassword(
 }
 
 export function generateToken(userId: number, role?: string, customerId?: number): string {
-  const payload: any = { userId };
+  const payload: { userId: number; role?: string; customer_id?: number } = { userId };
   if (role) {
     payload.role = role;
   }
   if (customerId) {
     payload.customer_id = customerId;
   }
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, SECRET_KEY, { expiresIn: '7d' });
 }
 
 export function verifyToken(token: string): { userId: number; role?: string; customer_id?: number } | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: number; role?: string; customer_id?: number };
+    const decoded = jwt.verify(token, SECRET_KEY) as unknown as { userId: number; role?: string; customer_id?: number };
     return decoded;
   } catch (error) {
     return null;

@@ -19,6 +19,17 @@ export async function GET(request: Request) {
 
     const customer_id = decoded.customer_id || decoded.userId;
 
+    // Parse pagination parameters from URL
+    const url = new URL(request.url);
+    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1'));
+    const limit = Math.min(1000, Math.max(1, parseInt(url.searchParams.get('limit') || '500')));
+    const skip = (page - 1) * limit;
+
+    // Get total count for pagination info
+    const totalCount = await prisma.history.count({
+      where: { customer_id }
+    });
+
     const histories = await prisma.history.findMany({
       where: { customer_id },
       include: {
@@ -46,10 +57,20 @@ export async function GET(request: Request) {
       },
       orderBy: {
         id: 'desc'
-      }
+      },
+      skip,
+      take: limit
     });
 
-    return NextResponse.json(histories);
+    return NextResponse.json({
+      data: histories,
+      pagination: {
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.ceil(totalCount / limit)
+      }
+    });
   } catch (error) {
     console.error('Error fetching histories:', error);
     return NextResponse.json(

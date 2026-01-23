@@ -10,6 +10,19 @@ const signinSchema = z.object({
   role: z.enum(['admin', 'agent']),
 });
 
+// Cookie security settings based on environment
+const isProduction = process.env.NODE_ENV === 'production';
+const cookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: 'lax' as const,
+  maxAge: 7 * 24 * 60 * 60, // 7 days
+  path: '/',
+};
+
+// API timeout setting (10 seconds)
+const API_TIMEOUT = 10000;
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -18,20 +31,23 @@ export async function POST(request: NextRequest) {
     // Handle Admin login (PulsePoint API authentication)
     if (validatedData.role === 'admin') {
       try {
-        // Authenticate with PulsePoint API
+        // Authenticate with PulsePoint API with timeout
         const response = await axios.post('https://api.pulsepoint.clinotag.com/api/user/project/signin', {
           username: validatedData.email,
           password: validatedData.password,
           projectId: process.env.PULSEPOINT_PROJECT_ID
+        }, {
+          timeout: API_TIMEOUT
         });
 
         if (response.data.status === 1) {
-          // Get user details from PulsePoint
+          // Get user details from PulsePoint with timeout
           const userDetailsResponse = await axios.get('https://api.pulsepoint.clinotag.com/api/user/allusers', {
             auth: {
-              username: 'admin',
-              password: 'admin'
-            }
+              username: process.env.PULSEPOINT_API_USERNAME || '',
+              password: process.env.PULSEPOINT_API_PASSWORD || ''
+            },
+            timeout: API_TIMEOUT
           });
 
           const allUsers = userDetailsResponse.data?.data || userDetailsResponse.data || [];
@@ -60,21 +76,12 @@ export async function POST(request: NextRequest) {
               { status: 200 }
             );
 
-            // Set cookies
-            adminResponse.cookies.set('token', token, {
-              httpOnly: true,
-              secure: false, // Set to false for localhost development
-              sameSite: 'lax',
-              maxAge: 7 * 24 * 60 * 60, // 7 days
-              path: '/',
-            });
+            // Set cookies with proper security settings
+            adminResponse.cookies.set('token', token, cookieOptions);
 
             adminResponse.cookies.set('userRole', 'admin', {
-              httpOnly: false,
-              secure: false, // Set to false for localhost development
-              sameSite: 'lax',
-              maxAge: 7 * 24 * 60 * 60, // 7 days
-              path: '/',
+              ...cookieOptions,
+              httpOnly: false, // userRole needs to be accessible by client
             });
 
             return adminResponse;
@@ -160,21 +167,12 @@ export async function POST(request: NextRequest) {
         { status: 200 }
       );
 
-      // Set cookies
-      agentResponse.cookies.set('token', token, {
-        httpOnly: true,
-        secure: false, // Set to false for localhost development
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60, // 7 days
-        path: '/',
-      });
+      // Set cookies with proper security settings
+      agentResponse.cookies.set('token', token, cookieOptions);
 
       agentResponse.cookies.set('userRole', 'agent', {
-        httpOnly: false,
-        secure: false, // Set to false for localhost development
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60, // 7 days
-        path: '/',
+        ...cookieOptions,
+        httpOnly: false, // userRole needs to be accessible by client
       });
 
       return agentResponse;
